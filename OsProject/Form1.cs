@@ -9,11 +9,11 @@ namespace OsProject
         public Form1()
         {
             InitializeComponent();
-            panel8.Paint += panel8_Paint;
             dataGridView1.CellClick += (s, e) => panel8.Invalidate();
             PathBox.TextChanged += (s, e) => panel8.Invalidate();
         }
-        #region Abdulrhman Nofal's
+
+        #region Abdulrhman Nofal
         #region Public Vars
         string CurrentFolderPath = "";
         string SelectedItemPath = "";
@@ -36,11 +36,10 @@ namespace OsProject
                 if (args.RowIndex >= 0 && args.RowIndex < dataGridView1.Rows.Count)
                 {
                     var selectedRow = dataGridView1.Rows[args.RowIndex];
-                    string selectedPath = selectedRow.Tag?.ToString();
+                    string? selectedPath = selectedRow.Tag?.ToString()!;
                     if (!string.IsNullOrEmpty(selectedPath))
                     {
                         SelectedItemPath = selectedPath;
-                        PathBox.Text = CurrentFolderPath;
                         if (File.Exists(selectedPath))
                         {
                             FileInfo fileInfo = new(selectedPath);
@@ -61,7 +60,7 @@ namespace OsProject
             PathBox.Text = CurrentFolderPath;
             SelectedItemPath = "";
         }
-        private void button8_Click(object sender, EventArgs e)
+        private void OpenFolderButton_Click(object sender, EventArgs e)
         {
             if (Directory.Exists(SelectedItemPath))
             {
@@ -105,7 +104,7 @@ namespace OsProject
         {
             LoadDirectory(@"C:\");
         }
-        private void button5_Click(object sender, EventArgs e)
+        private void CopyMoveButton_Click(object sender, EventArgs e)
         {
             if (string.IsNullOrEmpty(SelectedItemPath) || !File.Exists(SelectedItemPath))
             {
@@ -125,15 +124,96 @@ namespace OsProject
             {
                 string sourcePath = SelectedItemPath;
                 string destPath = Path.Combine(folder.SelectedPath, Path.GetFileName(sourcePath));
+                string currentFolder = CurrentFolderPath;
+
 
                 if (sourcePath.Equals(destPath, StringComparison.OrdinalIgnoreCase))
                 {
                     MessageBox.Show("Source and destination paths are the same.");
                     return;
                 }
-                RunInThread(() => CopyOrMoveFile(sourcePath, destPath, isMove));
+                RunInThread(() => CopyOrMoveFile(sourcePath, destPath, isMove, currentFolder));
             }
 
+        }
+        private void CreateFileButton_Click(object sender, EventArgs e)
+        {
+            if (string.IsNullOrEmpty(CurrentFolderPath) || CurrentFolderPath == "This PC" || !Directory.Exists(CurrentFolderPath))
+            {
+                MessageBox.Show("Please open a folder first.");
+                return;
+            }
+            string fileName = Microsoft.VisualBasic.Interaction.InputBox("Enter new file name:", "Create File", "NewFile.txt");
+            if (string.IsNullOrWhiteSpace(fileName)) return;
+            fileName = fileName.Trim();
+            if (!Path.HasExtension(fileName))
+            {
+                fileName += ".txt";
+            }
+            string targetDir = CurrentFolderPath;
+            string fullPath = Path.Combine(targetDir, fileName);
+            RunInThread(() =>
+            {
+                try
+                {
+                    if (File.Exists(fullPath))
+                    {
+                        AddLog($"File ({fileName}) already exists", Color.Orange);
+                        return;
+                    }
+                    File.Create(fullPath).Close();
+                    AddLog($"File ({fileName}) Created", Color.Green);
+                    UpdateStats("Create");
+                    if (CurrentFolderPath == targetDir)
+                    {
+                        this.BeginInvoke(new Action(() => LoadDirectory(targetDir)));
+                    }
+                }
+                catch (Exception ex)
+                {
+                    AddLog($"Error creating file ({fileName}): {ex.Message}", Color.Red);
+                }
+            });
+        }
+        private void CreatFolderButton_Click(object sender, EventArgs e)
+        {
+            if (string.IsNullOrEmpty(CurrentFolderPath) || CurrentFolderPath == "This PC" || !Directory.Exists(CurrentFolderPath))
+            {
+                MessageBox.Show("Please open a folder first.");
+                return;
+            }
+
+            string folderName = Microsoft.VisualBasic.Interaction.InputBox("Enter new folder name:", "Create Folder", "New Folder");
+            if (string.IsNullOrWhiteSpace(folderName)) return;
+
+            string targetDir = CurrentFolderPath;
+            string fullPath = Path.Combine(targetDir, folderName.Trim());
+
+            RunInThread(() =>
+            {
+                try
+                {
+                    if (Directory.Exists(fullPath))
+                    {
+                        AddLog($"Folder ({folderName}) already exists", Color.Orange);
+                        return;
+                    }
+
+                    Directory.CreateDirectory(fullPath);
+
+                    AddLog($"Folder ({folderName}) Created", Color.Green);
+                    UpdateStats("Create");
+
+                    if (CurrentFolderPath == targetDir)
+                    {
+                        this.BeginInvoke(new Action(() => LoadDirectory(targetDir)));
+                    }
+                }
+                catch (Exception ex)
+                {
+                    AddLog($"Error creating folder ({folderName}): {ex.Message}", Color.Red);
+                }
+            });
         }
         #endregion
 
@@ -161,19 +241,18 @@ namespace OsProject
         }
         private void CursorChange(object sender, EventArgs e)
         {
-            ThisPCLabel.MouseEnter += (s, args) => { Cursor = Cursors.Hand; };
-            ThisPCLabel.MouseLeave += (s, args) => { Cursor = Cursors.Default; };
-            DocumentsLabel.MouseEnter += (s, args) => { Cursor = Cursors.Hand; };
-            DocumentsLabel.MouseLeave += (s, args) => { Cursor = Cursors.Default; };
-            PicturesLabel.MouseEnter += (s, args) => { Cursor = Cursors.Hand; };
-            PicturesLabel.MouseLeave += (s, args) => { Cursor = Cursors.Default; };
-            MusicLabel.MouseEnter += (s, args) => { Cursor = Cursors.Hand; };
-            MusicLabel.MouseLeave += (s, args) => { Cursor = Cursors.Default; };
-            VideosLabel.MouseEnter += (s, args) => { Cursor = Cursors.Hand; };
-            VideosLabel.MouseLeave += (s, args) => { Cursor = Cursors.Default; };
-            LocalDiscCLabel.MouseEnter += (s, args) => { Cursor = Cursors.Hand; };
-            LocalDiscCLabel.MouseLeave += (s, args) => { Cursor = Cursors.Default; };
-
+            ThisPCLabel.MouseEnter += (s, args) => { ThisPCLabel.Cursor = Cursors.Hand; };
+            ThisPCLabel.MouseLeave += (s, args) => { ThisPCLabel.Cursor = Cursors.Default; };
+            DocumentsLabel.MouseEnter += (s, args) => { DocumentsLabel.Cursor = Cursors.Hand; };
+            DocumentsLabel.MouseLeave += (s, args) => { DocumentsLabel.Cursor = Cursors.Default; };
+            PicturesLabel.MouseEnter += (s, args) => { PicturesLabel.Cursor = Cursors.Hand; };
+            PicturesLabel.MouseLeave += (s, args) => { PicturesLabel.Cursor = Cursors.Default; };
+            MusicLabel.MouseEnter += (s, args) => { MusicLabel.Cursor = Cursors.Hand; };
+            MusicLabel.MouseLeave += (s, args) => { MusicLabel.Cursor = Cursors.Default; };
+            VideosLabel.MouseEnter += (s, args) => { VideosLabel.Cursor = Cursors.Hand; };
+            VideosLabel.MouseLeave += (s, args) => { VideosLabel.Cursor = Cursors.Default; };
+            LocalDiscCLabel.MouseEnter += (s, args) => { LocalDiscCLabel.Cursor = Cursors.Hand; };
+            LocalDiscCLabel.MouseLeave += (s, args) => { LocalDiscCLabel.Cursor = Cursors.Default; };
         }
         public void LoadDirectory(string path)
         {
@@ -278,15 +357,28 @@ namespace OsProject
         public void UpdateProgress(string status, int percent)
         {
             string ThreadName = Thread.CurrentThread.Name ?? "Main-Thread";
+            int safePercent = Math.Clamp(percent, 0, 100);
+
             this.BeginInvoke(new Action(() =>
             {
                 CurrentOp.Text = status;
-                progressBar.Value = Math.Clamp(percent, 0, 100);
-                Per.Text = $"{percent}%";
+                Per.Text = $"{safePercent}%";
                 CurrentThread.Text = $"Running in: {ThreadName}";
+
+                if (safePercent == 100)
+                {
+                    progressBar.Maximum = 101;
+                    progressBar.Value = 101;
+                    progressBar.Value = 100;
+                    progressBar.Maximum = 100;
+                }
+                else
+                {
+                    progressBar.Value = safePercent;
+                }
             }));
         }
-        private void CopyOrMoveFile(string sourcePath, string destPath, bool isMove)
+        private void CopyOrMoveFile(string sourcePath, string destPath, bool isMove, string currentFolder)
         {
             string fileName = Path.GetFileName(sourcePath);
             string actionText = isMove ? "Moving" : "Copying";
@@ -333,9 +425,9 @@ namespace OsProject
                 AddLog($"({fileName}) {(isMove ? "Moved" : "Copied")}", Color.Green);
                 UpdateStats(OpType);
 
-                if (CurrentFolderPath != "This PC" && Directory.Exists(CurrentFolderPath))
+                if (currentFolder != "This PC" && Directory.Exists(currentFolder))
                 {
-                    this.BeginInvoke(new Action(() => LoadDirectory(CurrentFolderPath)));
+                    this.BeginInvoke(new Action(() => LoadDirectory(currentFolder)));
                 }
             }
             catch (Exception ex)
@@ -347,7 +439,7 @@ namespace OsProject
         #endregion
         #endregion
 
-        #region Elnaggar
+        #region Abdulrhman El-Naggar
         private void button6_Click(object sender, EventArgs e)
         {
             StartSearch();
@@ -775,18 +867,17 @@ namespace OsProject
         #endregion
 
         #region Abdelrahman Hassan
-
         private void panel8_Paint(object sender, PaintEventArgs e)
         {
             string path = CurrentFolderPath;
             if (SelectedItemPath != "")
                 path = SelectedItemPath;
 
-            string root = "C:\\";
+            string? root = "C:\\";
             if (path != "" && path != "This PC")
                 root = Path.GetPathRoot(path);
 
-            DriveInfo drive = new DriveInfo(root);
+            DriveInfo drive = new DriveInfo(root!);
             if (!drive.IsReady)
                 return;
 
@@ -819,35 +910,23 @@ namespace OsProject
             DiskSpaceLabel.Left = x + w + 5;
             DiskSpaceLabel.Text = percent + "%";
         }
-
-
-
-
-
-
-        private void button10_Click(object sender, EventArgs e)
+        private void ClearLogbutton_Click(object sender, EventArgs e)
         {
             DialogResult result = MessageBox.Show(
             "Delete all logs?",
             "Confirm Clear",
                 MessageBoxButtons.YesNo,
-                MessageBoxIcon.Warning);
-
-
+                MessageBoxIcon.Warning
+            );
             if (result == DialogResult.Yes)
             {
                 mutex.WaitOne();
                 try { LogBox.Clear(); }
                 finally { mutex.ReleaseMutex(); }
             }
-
-
-
-
-
         }
+        #endregion
 
-    
     }
-    #endregion
+
 }
